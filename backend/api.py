@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 import fastf1
 import pandas as pd
 import numpy as np
+import requests
 from typing import List, Optional
 
 router = APIRouter()
@@ -133,7 +134,7 @@ def get_telemetry(
                 "nGear": tel['nGear'].tolist(),
                 "RPM": tel['RPM'].tolist(),
                 "Time": tel['Time'].dt.total_seconds().tolist(),
-                "LapTime": str(fastest_lap['LapTime'] if not lap_number else selected_lap['LapTime'])
+                "LapTime": str(selected_lap['LapTime'])
             }
             
         # Get circuit info for corners
@@ -160,33 +161,144 @@ def get_telemetry(
         print(f"Error getting telemetry: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.get("/history/drivers")
+def get_history_drivers(year: Optional[int] = None):
+    try:
+        url = f"https://api.jolpi.ca/ergast/f1/{year}/drivers.json?limit=1000" if year else "https://api.jolpi.ca/ergast/f1/drivers.json?limit=1000"
+        response = requests.get(url)
+        data = response.json()
+        drivers = data['MRData']['DriverTable']['Drivers']
+        return {"drivers": drivers}
+    except Exception as e:
+        print(f"Error fetching drivers: {e}")
+        return {"drivers": []}
+
+@router.get("/history/constructors")
+def get_history_constructors(year: Optional[int] = None):
+    try:
+        url = f"https://api.jolpi.ca/ergast/f1/{year}/constructors.json?limit=1000" if year else "https://api.jolpi.ca/ergast/f1/constructors.json?limit=1000"
+        response = requests.get(url)
+        data = response.json()
+        constructors = data['MRData']['ConstructorTable']['Constructors']
+        return {"constructors": constructors}
+    except Exception as e:
+        print(f"Error fetching constructors: {e}")
+        return {"constructors": []}
+
+@router.get("/history/circuits")
+def get_history_circuits(year: Optional[int] = None):
+    try:
+        url = f"https://api.jolpi.ca/ergast/f1/{year}/circuits.json?limit=1000" if year else "https://api.jolpi.ca/ergast/f1/circuits.json?limit=1000"
+        response = requests.get(url)
+        data = response.json()
+        circuits = data['MRData']['CircuitTable']['Circuits']
+        return {"circuits": circuits}
+    except Exception as e:
+        print(f"Error fetching circuits: {e}")
+        return {"circuits": []}
+
 @router.get("/history")
 def get_history(
-    filter_type: str = Query(..., regex="^(driver|constructor|track)$"),
-    filter_value: Optional[str] = None
+    season: Optional[int] = None,
+    driver: Optional[str] = None,
+    constructor: Optional[str] = None,
+    circuit: Optional[str] = None
 ):
-    # This is a placeholder for historic data. 
-    # FastF1 is great for session data, but for broad historical stats (like "all wins for Hamilton"),
-    # we might need to iterate a lot of data or use a different source (like Ergast API).
-    # Since the user asked for "historic data, records for each track, driver or constructor",
-    # and we are using FastF1, we will simulate this by fetching some recent data or using static data for demo
-    # if FastF1 doesn't support easy historical queries.
-    
-    # Actually, Ergast API is often used with FastF1 or separately. 
-    # Let's mock some data or fetch a small subset for now to demonstrate the structure.
-    
-    # TODO: Implement real historical data fetching
-    # For now, return a mock structure
-    
-    mock_data = []
-    if filter_type == "driver":
-        mock_data = [
-            {"year": 2023, "event": "Bahrain", "position": 1, "points": 25},
-            {"year": 2023, "event": "Saudi Arabia", "position": 2, "points": 18},
-        ]
-    elif filter_type == "constructor":
-         mock_data = [
-            {"year": 2023, "event": "Bahrain", "position": 1, "points": 43},
-        ]
+    try:
+        # Build Ergast API URL (using jolpi.ca successor)
+        base = "https://api.jolpi.ca/ergast/f1"
+        if season:
+            base += f"/{season}"
+            
+        if driver:
+            base += f"/drivers/{driver}"
+            
+        if constructor:
+            base += f"/constructors/{constructor}"
+            
+        if circuit:
+            base += f"/circuits/{circuit}"
+            
+        base += "/results.json?limit=200"
         
-    return {"history": mock_data, "note": "Historical data aggregation is limited in this demo version."}
+        print(f"Fetching history from: {base}")
+        response = requests.get(base)
+        if response.status_code != 200:
+             return {"history": [], "error": "Failed to fetch from Ergast API"}
+             
+        data = response.json()
+        race_table = data['MRData']['RaceTable']
+        races = race_table.get('Races', [])
+        
+        history_data = []
+        for race in races:
+            race_name = race['raceName']
+            date = race['date']
+            season_val = race['season']
+            round_val = race['round']
+            circuit_name = race['Circuit']['circuitName']
+            
+            for result in race.get('Results', []):
+                # Check filters that might not be in URL (Ergast URL structure is complex)
+                # But we constructed URL to filter, so results should be correct.
+                
+                # Extract Fastest Lap
+                fastest_lap = result.get('FastestLap', {})
+                fastest_lap_time = fastest_lap.get('Time', {}).get('time', '-')
+                fastest_lap_speed = fastest_lap.get('AverageSpeed', {}).get('speed', '-')
+                
+                history_data.append({
+                    "season": season_val,
+                    "round": round_val,
+                    "raceName": race_name,
+                    "date": date,
+                    "circuit": circuit_name,
+                    "position": result['position'],
+                    "positionText": result['positionText'],
+                    "points": result['points'],
+                    "driver": result['Driver']['givenName'] + " " + result['Driver']['familyName'],
+                    "driverId": result['Driver']['driverId'],
+                    "constructor": result['Constructor']['name'],
+                    "constructorId": result['Constructor']['constructorId'],
+                    "grid": result['grid'],
+                    "laps": result['laps'],
+                    "status": result['status'],
+                    "fastestLapTime": fastest_lap_time,
+                    "fastestLapSpeed": fastest_lap_speed,
+                    "fastestLapRank": fastest_lap.get('rank', '-')
+                })
+                
+        return {"history": history_data}
+
+    except Exception as e:
+        print(f"Error getting history: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+@router.get("/history/standings/{year}")
+def get_standings(year: int):
+    try:
+        url = f"https://api.jolpi.ca/ergast/f1/{year}/driverStandings.json"
+        response = requests.get(url)
+        data = response.json()
+        standings_list = data['MRData']['StandingsTable']['StandingsLists']
+        
+        if not standings_list:
+            return {"standings": []}
+            
+        driver_standings = standings_list[0]['DriverStandings']
+        
+        formatted_standings = []
+        for item in driver_standings:
+            formatted_standings.append({
+                "position": item['position'],
+                "points": item['points'],
+                "wins": item['wins'],
+                "driverId": item['Driver']['driverId'],
+                "driverNumber": item['Driver'].get('permanentNumber', ''),
+                "driverName": f"{item['Driver']['givenName']} {item['Driver']['familyName']}",
+                "constructor": item['Constructors'][0]['name'] if item['Constructors'] else "Unknown"
+            })
+            
+        return {"standings": formatted_standings}
+    except Exception as e:
+        print(f"Error fetching standings: {e}")
+        return {"standings": []}

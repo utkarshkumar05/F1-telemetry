@@ -176,6 +176,11 @@ const Telemetry = () => {
     const chartData = getChartData();
     const colors = ['#ef4444', '#3b82f6']; // Red, Blue
 
+    const getDriverLabel = (driverNumber: string) => {
+        const driver = drivers.find(d => d.DriverNumber === driverNumber);
+        return driver ? `${driver.DriverNumber} (${driver.Abbreviation})` : `Driver ${driverNumber}`;
+    };
+
     const renderChart = (title: string, dataKeySuffix: string, unit: string) => (
         <div className="bg-white p-6 rounded-lg shadow-md mb-6">
             <h2 className="text-2xl font-bold mb-4">{title}</h2>
@@ -212,7 +217,7 @@ const Telemetry = () => {
                                 type="monotone"
                                 dataKey={`${drv}_${dataKeySuffix}`}
                                 stroke={colors[index % colors.length]}
-                                name={`Driver ${drv}`}
+                                name={getDriverLabel(drv)}
                                 dot={false}
                                 isAnimationActive={false}
                             />

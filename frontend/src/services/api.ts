@@ -79,12 +79,35 @@ export const api = {
         return response.data;
     },
 
-    getHistory: async (filterType: 'driver' | 'constructor' | 'track', filterValue?: string) => {
+    getHistoryDrivers: async (year?: number) => {
+        const response = await axios.get<{ drivers: any[] }>(`${API_URL}/history/drivers`, {
+            params: { year }
+        });
+        return response.data.drivers;
+    },
+
+    getHistoryConstructors: async (year?: number) => {
+        const response = await axios.get<{ constructors: any[] }>(`${API_URL}/history/constructors`, {
+            params: { year }
+        });
+        return response.data.constructors;
+    },
+
+    getHistoryCircuits: async (year?: number) => {
+        const response = await axios.get<{ circuits: any[] }>(`${API_URL}/history/circuits`, {
+            params: { year }
+        });
+        return response.data.circuits;
+    },
+
+    getStandings: async (year: number) => {
+        const response = await axios.get<{ standings: any[] }>(`${API_URL}/history/standings/${year}`);
+        return response.data.standings;
+    },
+
+    getHistory: async (filters: { season?: number, driver?: string, constructor?: string, circuit?: string }) => {
         const response = await axios.get<{ history: any[] }>(`${API_URL}/history`, {
-            params: {
-                filter_type: filterType,
-                filter_value: filterValue
-            }
+            params: filters
         });
         return response.data.history;
     }
