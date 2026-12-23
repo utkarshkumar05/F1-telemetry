@@ -129,14 +129,14 @@ const History = () => {
 
     return (
         <div className="container mx-auto p-6">
-            <div className="bg-white p-6 rounded-lg shadow-md mb-8">
-                <h1 className="text-3xl font-bold mb-6 text-gray-800">Historical Data</h1>
+            <div className="bg-surface-container p-6 rounded-lg border border-outline-variant mb-8">
+                <h1 className="text-3xl font-bold mb-6 text-on-surface">Historical Data</h1>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Season</label>
+                        <label className="block text-sm font-medium text-on-surface-variant mb-1">Season</label>
                         <select
-                            className="w-full p-2 border rounded"
+                            className="w-full p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                             value={filters.season}
                             onChange={(e) => handleFilterChange('season', parseInt(e.target.value))}
                         >
@@ -147,9 +147,9 @@ const History = () => {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Driver</label>
+                        <label className="block text-sm font-medium text-on-surface-variant mb-1">Driver</label>
                         <select
-                            className="w-full p-2 border rounded"
+                            className="w-full p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                             value={filters.driver}
                             onChange={(e) => handleFilterChange('driver', e.target.value)}
                         >
@@ -161,9 +161,9 @@ const History = () => {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Constructor</label>
+                        <label className="block text-sm font-medium text-on-surface-variant mb-1">Constructor</label>
                         <select
-                            className="w-full p-2 border rounded"
+                            className="w-full p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                             value={filters.constructor}
                             onChange={(e) => handleFilterChange('constructor', e.target.value)}
                         >
@@ -175,9 +175,9 @@ const History = () => {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Circuit</label>
+                        <label className="block text-sm font-medium text-on-surface-variant mb-1">Circuit</label>
                         <select
-                            className="w-full p-2 border rounded"
+                            className="w-full p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                             value={filters.circuit}
                             onChange={(e) => handleFilterChange('circuit', e.target.value)}
                         >
@@ -190,7 +190,7 @@ const History = () => {
                 </div>
 
                 {error && (
-                    <div className="text-red-600 mb-4">{error}</div>
+                    <div className="text-error mb-4">{error}</div>
                 )}
             </div>
 
@@ -204,7 +204,7 @@ const History = () => {
                             <div className="overflow-x-auto">
                                 <table className="min-w-full table-auto">
                                     <thead>
-                                        <tr className="bg-gray-100">
+                                        <tr className="bg-surface-container-high">
                                             <th className="px-4 py-2 text-left">Pos</th>
                                             <th className="px-4 py-2 text-left">Driver</th>
                                             <th className="px-4 py-2 text-left">Constructor</th>
@@ -214,11 +214,11 @@ const History = () => {
                                     </thead>
                                     <tbody>
                                         {standingsData.map((item, index) => (
-                                            <tr key={index} className="border-b hover:bg-gray-50">
+                                            <tr key={index} className="border-b border-outline-variant hover:bg-surface-container-high">
                                                 <td className="px-4 py-2 font-semibold">{item.position}</td>
                                                 <td className="px-4 py-2">
                                                     <span className="font-medium">{item.driverName}</span>
-                                                    {item.driverNumber && <span className="text-gray-500 text-sm ml-2">#{item.driverNumber}</span>}
+                                                    {item.driverNumber && <span className="text-secondary text-sm ml-2">#{item.driverNumber}</span>}
                                                 </td>
                                                 <td className="px-4 py-2">{item.constructor}</td>
                                                 <td className="px-4 py-2 font-bold">{item.points}</td>
@@ -237,7 +237,7 @@ const History = () => {
                             <div className="overflow-x-auto">
                                 <table className="min-w-full table-auto">
                                     <thead>
-                                        <tr className="bg-gray-100">
+                                        <tr className="bg-surface-container-high">
                                             <th className="px-4 py-2 text-left">Round</th>
                                             <th className="px-4 py-2 text-left">Date</th>
                                             <th className="px-4 py-2 text-left">Grand Prix</th>
@@ -249,7 +249,7 @@ const History = () => {
                                     </thead>
                                     <tbody>
                                         {aggregatedConstructorData.map((item: any, index: number) => (
-                                            <tr key={index} className="border-b hover:bg-gray-50">
+                                            <tr key={index} className="border-b border-outline-variant hover:bg-surface-container-high">
                                                 <td className="px-4 py-2">{item.round}</td>
                                                 <td className="px-4 py-2">{item.date}</td>
                                                 <td className="px-4 py-2">{item.raceName}</td>
@@ -261,7 +261,7 @@ const History = () => {
                                         ))}
                                     </tbody>
                                     <tfoot>
-                                        <tr className="bg-gray-100 font-bold">
+                                        <tr className="bg-surface-container-high font-bold">
                                             <td className="px-4 py-2" colSpan={4}>Total</td>
                                             <td className="px-4 py-2">{aggregatedConstructorData.reduce((sum: number, item: any) => sum + item.totalPoints, 0)}</td>
                                             <td className="px-4 py-2" colSpan={2}></td>
@@ -278,7 +278,7 @@ const History = () => {
                             <div className="overflow-x-auto">
                                 <table className="min-w-full table-auto">
                                     <thead>
-                                        <tr className="bg-gray-100">
+                                        <tr className="bg-surface-container-high">
                                             <th className="px-4 py-2 text-left">Round</th>
                                             <th className="px-4 py-2 text-left">Date</th>
                                             <th className="px-4 py-2 text-left">Grand Prix</th>
@@ -292,7 +292,7 @@ const History = () => {
                                     </thead>
                                     <tbody>
                                         {historyData.map((item, index) => (
-                                            <tr key={index} className="border-b hover:bg-gray-50">
+                                            <tr key={index} className="border-b border-outline-variant hover:bg-surface-container-high">
                                                 <td className="px-4 py-2">{item.round}</td>
                                                 <td className="px-4 py-2">{item.date}</td>
                                                 <td className="px-4 py-2">{item.raceName}</td>
@@ -311,11 +311,11 @@ const History = () => {
                     )}
 
                     {!loading && isStandingsView && standingsData.length === 0 && (
-                        <div className="text-center py-8 text-gray-500">No standings data available for {filters.season}</div>
+                        <div className="text-center py-8 text-secondary">No standings data available for {filters.season}</div>
                     )}
 
                     {!loading && !isStandingsView && historyData.length === 0 && aggregatedConstructorData.length === 0 && (
-                        <div className="text-center py-8 text-gray-500">No race results found for the selected filters</div>
+                        <div className="text-center py-8 text-secondary">No race results found for the selected filters</div>
                     )}
                 </>
             )}

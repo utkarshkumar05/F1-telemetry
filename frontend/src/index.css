@@ -1,3 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --color-background: #09090b;
+    --color-error: #ef4444;
+    --color-error-container: #3b1111;
+    --color-inverse-on-surface: #09090b;
+    --color-inverse-primary: #5b21b6;
+    --color-inverse-surface: #fafafa;
+    --color-on-background: #fafafa;
+    --color-on-error: #1a0000;
+    --color-on-error-container: #fca5a5;
+    --color-on-primary: #0a0012;
+    --color-on-primary-container: #ede9fe;
+    --color-on-primary-fixed: #2e1065;
+    --color-on-primary-fixed-variant: #5b21b6;
+    --color-on-secondary: #09090b;
+    --color-on-secondary-container: #a1a1aa;
+    --color-on-secondary-fixed: #18181b;
+    --color-on-secondary-fixed-variant: #3f3f46;
+    --color-on-surface: #fafafa;
+    --color-on-surface-variant: #a1a1aa;
+    --color-on-tertiary: #001a12;
+    --color-on-tertiary-container: #bbf7d0;
+    --color-on-tertiary-fixed: #003318;
+    --color-on-tertiary-fixed-variant: #047857;
+    --color-outline: #52525b;
+    --color-outline-variant: #27272a;
+    --color-primary: #a78bfa;
+    --color-primary-container: #7c3aed;
+    --color-primary-fixed: #ede9fe;
+    --color-primary-fixed-dim: #c4b5fd;
+    --color-secondary: #71717a;
+    --color-secondary-container: #27272a;
+    --color-secondary-fixed: #a1a1aa;
+    --color-secondary-fixed-dim: #71717a;
+    --color-surface: #0c0c0f;
+    --color-surface-bright: #18181b;
+    --color-surface-container: #121215;
+    --color-surface-container-high: #18181b;
+    --color-surface-container-highest: #1e1e22;
+    --color-surface-container-low: #0f0f12;
+    --color-surface-container-lowest: #09090b;
+    --color-surface-dim: #0c0c0f;
+    --color-surface-tint: #a78bfa;
+    --color-surface-variant: #18181b;
+    --color-tertiary: #34d399;
+    --color-tertiary-container: #065f46;
+    --color-tertiary-fixed: #bbf7d0;
+    --color-tertiary-fixed-dim: #6ee7b7;
+  }
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-on-background);
+  font-family: 'Geist', sans-serif;
+}

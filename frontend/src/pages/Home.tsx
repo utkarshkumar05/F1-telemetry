@@ -1,19 +1,21 @@
+import { Link } from 'react-router-dom';
+
 const Home = () => {
     return (
-        <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center text-center p-4">
-            <h1 className="text-5xl font-extrabold text-gray-900 mb-6">
+        <div className="flex flex-col items-center justify-center text-center p-4 min-h-[calc(100vh-64px)]">
+            <h1 className="text-5xl font-extrabold text-on-surface mb-6 tracking-tight">
                 Welcome to F1 Telemetry
             </h1>
-            <p className="text-xl text-gray-700 max-w-2xl mb-8">
+            <p className="text-xl text-on-surface-variant max-w-2xl mb-8">
                 Analyze race data, compare driver performance, and explore historical records of Formula 1.
             </p>
             <div className="flex space-x-4">
-                <a href="/telemetry" className="bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors shadow-md">
+                <Link to="/telemetry" className="bg-primary text-on-primary px-6 py-3 rounded-lg font-semibold hover:bg-primary-container hover:text-on-primary-container transition-colors shadow-none border border-transparent">
                     Go to Telemetry
-                </a>
-                <a href="/history" className="bg-gray-800 text-white px-6 py-3 rounded-lg font-semibold hover:bg-gray-900 transition-colors shadow-md">
+                </Link>
+                <Link to="/history" className="bg-transparent text-primary border border-outline-variant px-6 py-3 rounded-lg font-semibold hover:bg-surface-container-high transition-colors shadow-none">
                     View History
-                </a>
+                </Link>
             </div>
         </div>
     );

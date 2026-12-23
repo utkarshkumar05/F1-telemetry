@@ -7,7 +7,7 @@ import History from './pages/History';
 function App() {
   return (
     <Router>
-      <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
+      <div className="min-h-screen bg-background text-on-background font-sans">
         <Navbar />
         <main>
           <Routes>

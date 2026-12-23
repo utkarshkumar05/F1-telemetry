@@ -2,15 +2,15 @@ import { Link } from 'react-router-dom';
 
 const Navbar = () => {
     return (
-        <nav className="bg-gray-900 text-white p-4 shadow-lg">
+        <nav className="bg-surface-container-lowest text-on-background p-4 border-b border-outline-variant">
             <div className="container mx-auto flex justify-between items-center">
-                <Link to="/" className="text-2xl font-bold text-red-600 tracking-wider">
+                <Link to="/" className="text-2xl font-bold text-primary tracking-wider">
                     F1 TELEMETRY
                 </Link>
                 <div className="space-x-6">
-                    <Link to="/" className="hover:text-red-500 transition-colors">Home</Link>
-                    <Link to="/telemetry" className="hover:text-red-500 transition-colors">Telemetry</Link>
-                    <Link to="/history" className="hover:text-red-500 transition-colors">History</Link>
+                    <Link to="/" className="hover:text-primary transition-colors text-on-surface">Home</Link>
+                    <Link to="/telemetry" className="hover:text-primary transition-colors text-on-surface">Telemetry</Link>
+                    <Link to="/history" className="hover:text-primary transition-colors text-on-surface">History</Link>
                 </div>
             </div>
         </nav>

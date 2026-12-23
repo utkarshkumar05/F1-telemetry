@@ -49,6 +49,8 @@ const Telemetry = () => {
         setSelectedSeason(year);
         setSelectedEvent('');
         setSelectedSession('');
+        setSelectedDrivers([]);
+        setSelectedLap('');
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
@@ -64,6 +66,8 @@ const Telemetry = () => {
     const handleEventChange = async (eventName: string) => {
         setSelectedEvent(eventName);
         setSelectedSession('');
+        setSelectedDrivers([]);
+        setSelectedLap('');
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
@@ -80,6 +84,8 @@ const Telemetry = () => {
 
     const handleSessionChange = async (sessionName: string) => {
         setSelectedSession(sessionName);
+        setSelectedDrivers([]);
+        setSelectedLap('');
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
@@ -113,11 +119,15 @@ const Telemetry = () => {
                 // Just use the first driver to get available laps for the session
                 const laps = await api.getLaps(selectedSeason, selectedEvent, selectedSession, newDrivers[0]);
                 setAvailableLaps(laps);
+                if (selectedLap !== '' && !laps.includes(selectedLap)) {
+                    setSelectedLap('');
+                }
             } catch (err) {
                 console.error("Failed to load laps", err);
             }
         } else {
             setAvailableLaps([]);
+            setSelectedLap('');
         }
     };
 
@@ -182,7 +192,7 @@ const Telemetry = () => {
     };
 
     const renderChart = (title: string, dataKeySuffix: string, unit: string) => (
-        <div className="bg-white p-6 rounded-lg shadow-md mb-6">
+        <div className="bg-surface-container p-6 rounded-lg border border-outline-variant mb-6">
             <h2 className="text-2xl font-bold mb-4">{title}</h2>
             <div className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -230,18 +240,18 @@ const Telemetry = () => {
 
     return (
         <div className="container mx-auto p-6 space-y-8">
-            <div className="bg-white p-6 rounded-lg shadow-md">
-                <h1 className="text-3xl font-bold mb-6 text-gray-800">Telemetry Analysis</h1>
+            <div className="bg-surface-container p-6 rounded-lg border border-outline-variant">
+                <h1 className="text-3xl font-bold mb-6 text-on-surface">Telemetry Analysis</h1>
 
                 {error && (
-                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                    <div className="bg-error-container border border-error text-on-error-container px-4 py-3 rounded mb-4">
                         {error}
                     </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                     <select
-                        className="p-2 border rounded"
+                        className="p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                         value={selectedSeason || ''}
                         onChange={(e) => handleSeasonChange(Number(e.target.value))}
                     >
@@ -250,7 +260,7 @@ const Telemetry = () => {
                     </select>
 
                     <select
-                        className="p-2 border rounded"
+                        className="p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                         value={selectedEvent}
                         onChange={(e) => handleEventChange(e.target.value)}
                         disabled={!selectedSeason}
@@ -260,7 +270,7 @@ const Telemetry = () => {
                     </select>
 
                     <select
-                        className="p-2 border rounded"
+                        className="p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                         value={selectedSession}
                         onChange={(e) => handleSessionChange(e.target.value)}
                         disabled={!selectedEvent}
@@ -270,9 +280,9 @@ const Telemetry = () => {
                     </select>
 
                     <select
-                        className="p-2 border rounded"
+                        className="p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                         value={selectedLap}
-                        onChange={(e) => setSelectedLap(Number(e.target.value))}
+                        onChange={(e) => setSelectedLap(e.target.value === '' ? '' : Number(e.target.value))}
                         disabled={availableLaps.length === 0}
                     >
                         <option value="">Fastest Lap (Default)</option>
@@ -289,8 +299,8 @@ const Telemetry = () => {
                                     key={driver.DriverNumber}
                                     onClick={() => toggleDriver(driver.DriverNumber)}
                                     className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${selectedDrivers.includes(driver.DriverNumber)
-                                        ? 'bg-red-600 text-white'
-                                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                                        ? 'bg-primary text-on-primary'
+                                        : 'bg-surface-container-highest text-on-surface hover:bg-surface-bright'
                                         }`}
                                 >
                                     {driver.BroadcastName} ({driver.Abbreviation})
@@ -303,7 +313,7 @@ const Telemetry = () => {
                 <button
                     onClick={fetchTelemetry}
                     disabled={selectedDrivers.length === 0 || loading}
-                    className="bg-gray-900 text-white px-6 py-3 rounded-lg font-semibold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-primary text-on-primary px-6 py-3 rounded-lg font-semibold hover:bg-primary-container disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     {loading ? 'Loading Telemetry...' : 'Analyze Telemetry'}
                 </button>
