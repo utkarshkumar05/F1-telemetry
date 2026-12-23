@@ -1,6 +1,9 @@
-# FastF1 local disk cache (large binary/sqlite files; exceeds GitHub 100 MB limit)
+# FastF1 & OpenF1 local disk caches (large files / runtime caches)
 cache/
 backend/cache/
+
+# Exported circuit geometry JSONs (generated locally; not redistributed)
+backend/data/circuits/*.json
 
 # Python artifacts
 **/__pycache__/

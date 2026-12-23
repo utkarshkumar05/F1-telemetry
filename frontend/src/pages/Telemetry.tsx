@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import axios from 'axios';
 import { api } from '../services/api';
-import type { Event, Driver, TelemetryData } from '../services/api';
+import type { CircuitCorner, Event, Driver, TelemetryData } from '../services/api';
+import { buildAlignedChartData } from '../lib/replay';
 import {
     LineChart,
     Line,
@@ -13,6 +15,16 @@ import {
     ReferenceLine,
     Label
 } from 'recharts';
+
+function extractApiError(err: unknown, fallback: string): string {
+    if (axios.isAxiosError(err)) {
+        const detail = err.response?.data?.detail;
+        if (typeof detail === 'string' && detail.trim()) {
+            return detail;
+        }
+    }
+    return fallback;
+}
 
 const Telemetry = () => {
     const [seasons, setSeasons] = useState<number[]>([]);
@@ -28,38 +40,58 @@ const Telemetry = () => {
     const [selectedLap, setSelectedLap] = useState<number | ''>('');
 
     const [telemetryData, setTelemetryData] = useState<Record<string, TelemetryData> | null>(null);
-    const [circuitInfo, setCircuitInfo] = useState<any[]>([]);
+    const [analyzedDrivers, setAnalyzedDrivers] = useState<string[]>([]);
+    const [circuitInfo, setCircuitInfo] = useState<CircuitCorner[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        const loadSeasons = async () => {
+            try {
+                const data = await api.getSeasons();
+                setSeasons(data);
+            } catch (err) {
+                setError(extractApiError(err, 'Failed to load seasons'));
+            }
+        };
         loadSeasons();
     }, []);
 
-    const loadSeasons = async () => {
-        try {
-            const data = await api.getSeasons();
-            setSeasons(data);
-        } catch (err) {
-            setError('Failed to load seasons');
+    const handleSeasonChange = async (yearValue: string) => {
+        if (!yearValue) {
+            setSelectedSeason(null);
+            setEvents([]);
+            setSessions([]);
+            setSelectedEvent('');
+            setSelectedSession('');
+            setSelectedDrivers([]);
+            setSelectedLap('');
+            setDrivers([]);
+            setAvailableLaps([]);
+            setTelemetryData(null);
+            setAnalyzedDrivers([]);
+            setCircuitInfo([]);
+            return;
         }
-    };
-
-    const handleSeasonChange = async (year: number) => {
+        const year = Number(yearValue);
         setSelectedSeason(year);
         setSelectedEvent('');
         setSelectedSession('');
         setSelectedDrivers([]);
         setSelectedLap('');
+        setEvents([]);
+        setSessions([]);
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
+        setAnalyzedDrivers([]);
         setCircuitInfo([]);
+        setError(null);
         try {
             const data = await api.getEvents(year);
             setEvents(data);
         } catch (err) {
-            setError('Failed to load events');
+            setError(extractApiError(err, 'Failed to load events'));
         }
     };
 
@@ -68,16 +100,19 @@ const Telemetry = () => {
         setSelectedSession('');
         setSelectedDrivers([]);
         setSelectedLap('');
+        setSessions([]);
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
+        setAnalyzedDrivers([]);
         setCircuitInfo([]);
-        if (selectedSeason) {
+        setError(null);
+        if (selectedSeason && eventName) {
             try {
                 const data = await api.getSessions(selectedSeason, eventName);
                 setSessions(data);
             } catch (err) {
-                setError('Failed to load sessions');
+                setError(extractApiError(err, 'Failed to load sessions'));
             }
         }
     };
@@ -89,13 +124,15 @@ const Telemetry = () => {
         setDrivers([]);
         setAvailableLaps([]);
         setTelemetryData(null);
+        setAnalyzedDrivers([]);
         setCircuitInfo([]);
-        if (selectedSeason && selectedEvent) {
+        setError(null);
+        if (selectedSeason && selectedEvent && sessionName) {
             try {
                 const data = await api.getDrivers(selectedSeason, selectedEvent, sessionName);
                 setDrivers(data);
             } catch (err) {
-                setError('Failed to load drivers');
+                setError(extractApiError(err, 'Failed to load drivers'));
             }
         }
     };
@@ -116,7 +153,6 @@ const Telemetry = () => {
         // Fetch laps for the first selected driver to populate lap dropdown
         if (newDrivers.length > 0 && selectedSeason && selectedEvent && selectedSession) {
             try {
-                // Just use the first driver to get available laps for the session
                 const laps = await api.getLaps(selectedSeason, selectedEvent, selectedSession, newDrivers[0]);
                 setAvailableLaps(laps);
                 if (selectedLap !== '' && !laps.includes(selectedLap)) {
@@ -124,6 +160,8 @@ const Telemetry = () => {
                 }
             } catch (err) {
                 console.error("Failed to load laps", err);
+                setAvailableLaps([]);
+                setSelectedLap('');
             }
         } else {
             setAvailableLaps([]);
@@ -139,51 +177,21 @@ const Telemetry = () => {
         try {
             const lap = selectedLap === '' ? undefined : Number(selectedLap);
             const data = await api.getTelemetry(selectedSeason, selectedEvent, selectedSession, selectedDrivers, lap);
-            console.log("Received Telemetry Data:", data);
             setTelemetryData(data.telemetry);
+            setAnalyzedDrivers(selectedDrivers.filter((d) => Boolean(data.telemetry[d])));
             setCircuitInfo(data.circuit_info || []);
         } catch (err) {
             console.error("Error fetching telemetry:", err);
-            setError('Failed to load telemetry data');
+            setError(extractApiError(err, 'Failed to load telemetry data'));
         } finally {
             setLoading(false);
         }
     };
 
-    // Transform data for Recharts
-    const getChartData = () => {
-        if (!telemetryData || selectedDrivers.length === 0) {
-            console.log("No telemetry data or no drivers selected");
-            return [];
-        }
-
-        const baseDriver = selectedDrivers[0];
-        const baseData = telemetryData[baseDriver];
-
-        if (!baseData) {
-            console.log(`No data for base driver ${baseDriver}`);
-            return [];
-        }
-
-        // Use Distance instead of Time for X-axis mapping
-        const data = baseData.Distance.map((dist, index) => {
-            const point: any = { distance: dist };
-            selectedDrivers.forEach(drv => {
-                if (telemetryData[drv]) {
-                    // Safety checks for array bounds
-                    point[`${drv}_Speed`] = telemetryData[drv].Speed?.[index];
-                    point[`${drv}_Throttle`] = telemetryData[drv].Throttle?.[index];
-                    point[`${drv}_nGear`] = telemetryData[drv].nGear?.[index];
-                    point[`${drv}_RPM`] = telemetryData[drv].RPM?.[index];
-                }
-            });
-            return point;
-        });
-        console.log("Generated Chart Data (first 5 points):", data.slice(0, 5));
-        return data;
-    };
-
-    const chartData = getChartData();
+    const chartData = useMemo(
+        () => buildAlignedChartData(telemetryData, analyzedDrivers, 10),
+        [telemetryData, analyzedDrivers]
+    );
     const colors = ['#ef4444', '#3b82f6']; // Red, Blue
 
     const getDriverLabel = (driverNumber: string) => {
@@ -221,7 +229,7 @@ const Telemetry = () => {
                             </ReferenceLine>
                         ))}
 
-                        {selectedDrivers.map((drv, index) => (
+                        {analyzedDrivers.map((drv, index) => (
                             <Line
                                 key={drv}
                                 type="monotone"
@@ -253,7 +261,7 @@ const Telemetry = () => {
                     <select
                         className="p-2 bg-surface-container-lowest border border-outline-variant rounded focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
                         value={selectedSeason || ''}
-                        onChange={(e) => handleSeasonChange(Number(e.target.value))}
+                        onChange={(e) => handleSeasonChange(e.target.value)}
                     >
                         <option value="">Select Season</option>
                         {seasons.map(s => <option key={s} value={s}>{s}</option>)}
@@ -319,7 +327,7 @@ const Telemetry = () => {
                 </button>
             </div>
 
-            {telemetryData && (
+            {telemetryData && analyzedDrivers.length > 0 && (
                 <div className="space-y-6">
                     {renderChart("Speed Comparison", "Speed", "km/h")}
                     {renderChart("Throttle Comparison", "Throttle", "%")}

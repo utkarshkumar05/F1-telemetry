@@ -10,6 +10,7 @@ const Navbar = () => {
                 <div className="space-x-6">
                     <Link to="/" className="hover:text-primary transition-colors text-on-surface">Home</Link>
                     <Link to="/telemetry" className="hover:text-primary transition-colors text-on-surface">Telemetry</Link>
+                    <Link to="/replay" className="hover:text-primary transition-colors text-on-surface">2D Replay</Link>
                     <Link to="/history" className="hover:text-primary transition-colors text-on-surface">History</Link>
                 </div>
             </div>

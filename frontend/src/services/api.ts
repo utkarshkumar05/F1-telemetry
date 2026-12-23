@@ -19,6 +19,20 @@ export interface Driver {
     TeamColor: string;
 }
 
+export interface CircuitCorner {
+    Number: string;
+    Letter: string;
+    Distance: number;
+    X?: number | null;
+    Y?: number | null;
+    Angle?: number | null;
+}
+
+export interface TrackOutline {
+    X: number[];
+    Y: number[];
+}
+
 export interface TelemetryPoint {
     Distance: number;
     Speed: number;
@@ -29,15 +43,41 @@ export interface TelemetryPoint {
     Time: number;
 }
 
+export interface LapTransition {
+    time: number;
+    lap: number;
+    compound?: string | null;
+}
+
 export interface TelemetryData {
     Distance: number[];
     Speed: number[];
     Throttle: number[];
-    Brake: number[];
+    Brake: (number | boolean)[];
     nGear: number[];
     RPM: number[];
     Time: number[];
+    X?: (number | null)[];
+    Y?: (number | null)[];
+    DRS?: (number | null)[];
     LapTime: string;
+    LapTimeSeconds?: number | null;
+    LapNumber?: number | null;
+    TotalLaps?: number | null;
+    IsFullRace?: boolean;
+    LapTransitions?: LapTransition[];
+    Compound?: string | null;
+    Abbreviation?: string;
+    TeamColor?: string;
+    IsPitInLap?: boolean;
+    IsPitOutLap?: boolean;
+}
+
+export interface TelemetryResponse {
+    telemetry: Record<string, TelemetryData>;
+    circuit_info: CircuitCorner[];
+    circuit_rotation?: number;
+    track_outline?: TrackOutline | null;
 }
 
 export const api = {
@@ -66,14 +106,22 @@ export const api = {
         return response.data.laps;
     },
 
-    getTelemetry: async (year: number, eventName: string, sessionName: string, driverIds: string[], lapNumber?: number) => {
-        const response = await axios.get<{ telemetry: Record<string, TelemetryData>, circuit_info: any[] }>(`${API_URL}/telemetry`, {
+    getTelemetry: async (
+        year: number,
+        eventName: string,
+        sessionName: string,
+        driverIds: string[],
+        lapNumber?: number,
+        fullRace?: boolean
+    ) => {
+        const response = await axios.get<TelemetryResponse>(`${API_URL}/telemetry`, {
             params: {
                 year,
                 event_name: eventName,
                 session_name: sessionName,
                 driver_ids: driverIds.join(','),
-                lap_number: lapNumber
+                lap_number: lapNumber,
+                full_race: fullRace || undefined
             }
         });
         return response.data;

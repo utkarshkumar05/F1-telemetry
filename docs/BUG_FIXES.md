@@ -97,3 +97,98 @@ In `frontend/src/pages/Telemetry.tsx`:
   - `/telemetry?year=2026&event_name=Australian%20Grand%20Prix&session_name=Race&driver_ids=16&lap_number=2` → `324` points (`LapTime: 0 days 00:01:26.212000`)
   - `/telemetry?year=2023&event_name=Bahrain%20Grand%20Prix&session_name=Race&driver_ids=16,1` → `738` points and `15` circuit corners from cached FastF1 data
 
+---
+
+## BUG-003: Two-Driver Telemetry Chart Distance Misalignment & FastF1 Login Stall
+- **Date:** 2026-12-23
+- **Severity / Area:** Frontend & Backend — `frontend/src/pages/Telemetry.tsx`, `frontend/src/lib/replay.ts`, `backend/api.py`
+- **Affected Files:**
+  - `frontend/src/lib/replay.ts` (new)
+  - `frontend/src/pages/Telemetry.tsx`
+  - `backend/api.py`
+
+### What the Bug Was
+1. **Misaligned 2-driver chart traces:** Comparing two drivers on `/telemetry` plotted Driver 2's telemetry values at Driver 1's `Distance` values by **array index** rather than track distance. Because time-sampled telemetry yields different sample counts and distances per sample (e.g., `738` vs `726` points in 2023 Bahrain Race), Driver 2's speed/throttle/gear/RPM curves drifted relative to Driver 1 and corner markers.
+2. **Slow/stalled 2023+ telemetry loads:** Because FastF1 ran first by default, every uncached 2023+ request spent ~10–12 seconds attempting unauthenticated F1 LiveTiming requests (`401`/`404`) before falling back to OpenF1.
+3. **Unclamped/unnormalized channels:** FastF1 occasionally reports `Throttle > 100` (e.g., `104`), and `Brake` was returned as booleans from FastF1 vs `0..100+` from OpenF1.
+
+### How It Occurred (Root Cause)
+1. `getChartData()` in `frontend/src/pages/Telemetry.tsx` mapped `baseData.Distance.map((dist, index) => ...)` and read `telemetryData[drv].Speed?.[index]` directly by index.
+2. `backend/api.py` always invoked FastF1's `session.load(...)` first for all years.
+
+### Changes Made to Fix It
+1. **Common 10 m distance grid resampling (`frontend/src/lib/replay.ts` & `Telemetry.tsx`):** Added `buildAlignedChartData(telemetryData, driverIds, 10)` using binary search + linear interpolation for `Speed`, `Throttle`, and `RPM`, and nearest-sample stepping for `nGear` and `Brake`, stopping cleanly at each driver's final distance.
+2. **Channel normalization (`backend/api.py`, `backend/openf1_client.py`, `frontend/src/lib/replay.ts`):** Clamped `Throttle` to `0..100` and normalized `Brake` to `0` / `1`.
+3. **OpenF1 default + opt-in FastF1 (`backend/api.py`):** Switched `year >= 2023` to use OpenF1 by default (`USE_FASTF1=true` or `?source=fastf1` opts back into FastF1), and used offline FastF1 mode by default for pre-2023 cached sessions so nothing prompts or stalls for F1TV login.
+
+### Verification
+- `node --test frontend/tests/replay.test.ts` — 5/5 unit tests passed.
+- `npx.cmd eslint ...` on all new/modified replay & Telemetry files — 0 errors, 0 warnings.
+- `npm.cmd --prefix frontend run build` (`tsc -b && vite build`) — exited with code `0`.
+- Probed live `/api/telemetry` for 2026 Australia (static geometry, `0.237s` cached response), 2026 China (derived outline fallback), and 2021 Abu Dhabi (offline cached FastF1).
+
+---
+
+## BUG-004: Cancelled Events & Cross-Circuit Country Matching (`2026 Bahrain/Kuala Lumpur`, `2023 Imola`)
+- **Date:** 2026-12-23
+- **Severity / Area:** Backend — `backend/openf1_client.py`, `backend/circuit_geometry.py`
+- **Affected Files:**
+  - `backend/openf1_client.py`
+  - `backend/circuit_geometry.py`
+
+### What the Bug Was
+1. Cancelled races in OpenF1 (`2023 Emilia Romagna Grand Prix`, `2026 Bahrain/Sakhir`, `2026 Saudi Arabian/Jeddah`) appeared in `/api/events`, and in 2026 two distinct meetings shared the name `"Bahrain Grand Prix"` (cancelled Sakhir `ck=63` vs active Kuala Lumpur `ck=12`).
+2. When `circuit_key=12` (Kuala Lumpur) had no static file, `find_static_circuit()` fell through to matching `event_name` (`"Bahrain Grand Prix"`) against `sakhir_63`'s `"country": "Bahrain"`, returning Sakhir's outline for Kuala Lumpur's track.
+
+### How It Occurred (Root Cause)
+1. `get_events()` and `_find_meeting()` in `openf1_client.py` filtered testing meetings but did not filter `m.get("is_cancelled")`.
+2. `find_static_circuit()` fell back to `country`/`event_name` text matching even when an explicit `circuit_key` was supplied by OpenF1.
+
+### Changes Made to Fix It
+1. Excluded `m.get("is_cancelled")` in both `get_events()` and `_find_meeting()` in `backend/openf1_client.py`.
+2. Updated `find_static_circuit()` in `backend/circuit_geometry.py` to return `None` immediately when an explicit `circuit_key` does not match any static circuit file (triggering Solution 2's derived outline fallback instead of matching a different track by country name).
+
+### Verification
+- Live `/api/telemetry` probes across 2021–2026:
+  - `2026 Bahrain Grand Prix` (Kuala Lumpur `ck=12`) → `rot=0.0`, `corners=0`, `outline=370` (Solution 2 derived outline).
+  - `2026 Spanish Grand Prix` (Madrid `ck=153`) → `rot=0.0`, `corners=0`, `outline=368` (Solution 2 derived outline).
+  - `2025 Monaco`, `2024 Belgian GP`, `2023 British GP (Qualifying)` → full static geometries (`19`/`19`/`18` corners) + `/location`.
+  - `2026 Monaco GP` → `X=0` (OpenF1 lacks `/location` for that race; UI shows graphs-only notice).
+  - `2021 Abu Dhabi` → `760` pts from cached FastF1; `2019` uncached → `21` events via Jolpica fallback + clear `404` detail on `/drivers`.
+
+---
+
+## BUG-005: Two-Driver 2D Replay Off-Track Garage Dot & Unhandled `null` Positions
+- **Date:** 2026-12-23
+- **Severity / Area:** Backend & Frontend — `backend/openf1_client.py`, `frontend/src/lib/replay.ts`, `frontend/src/components/TrackMap.tsx`, `frontend/src/components/DriverHud.tsx`, `frontend/src/pages/Replay.tsx`
+- **Affected Files:**
+  - `backend/openf1_client.py`
+  - `frontend/src/services/api.ts`
+  - `frontend/src/lib/replay.ts`
+  - `frontend/src/components/TrackMap.tsx`
+  - `frontend/src/components/DriverHud.tsx`
+  - `frontend/src/pages/Replay.tsx`
+
+### What the Bug Was
+When selecting 2 drivers in 2D Replay—particularly in Qualifying or Practice sessions (observed in `2026 Chinese Grand Prix Qualifying` with `#12/#77`, `#77/#14`, `#77/#16`) or when one driver had garage/pit gaps—one driver rendered as a stationary dot far outside the circuit outline.
+
+### How It Occurred (Root Cause)
+1. **Unfiltered paddock/garage sensor coordinates:** In OpenF1, cars parked in the garage (before their first run or between Q1/Q2/Q3 runs) report static paddock coordinates (e.g., `(-8325, -7058)` in Shanghai vs. the circuit outline `(-6736..5458, -3639..7207)`).
+2. **Pre-exit window leakage:** `_build_full_race_driver_telemetry` filtered `car_data`/`location` starting from the earliest driver's `race_t_start`, capturing the second driver's parked garage coordinates before they ever exited the pit lane, and `np.interp` bridged across long garage intervals.
+3. **Frontend `null` / out-of-window handling:** `TrackMap.tsx` didn't hide the marker (`opacity: 0`) when paused/scrubbing over missing `X/Y`, `buildTrailPath()` didn't break SVG paths on `null` gaps, and `sampleTelemetryAtTime()` didn't hide `IsFullRace` markers before `Time[0]` or after `Time[last]`.
+
+### Changes Made to Fix It
+1. **Circuit bounding-box & gap filtering (`backend/openf1_client.py`):**
+   - Added `_outline_bbox()`, `_is_on_circuit()` (filtering points >1500 units / 150 m outside the track outline), and `_interpolate_xy()` (returning `None` across >3.5 s gaps in valid on-track `/location` data).
+   - Trimmed each driver's full-session `car_data`/`location` to `[driver_first_lap_start, driver_last_lap_end]` while keeping `Time` relative to the shared `race_t_start`.
+   - Filtered `get_laps()` to laps with valid `date_start` or `lap_duration > 0` and inferred `t_start` when only `lap_duration` + `next_lap.date_start` exist.
+2. **Null-safe projection, trails, and HUD (`replay.ts`, `TrackMap.tsx`, `DriverHud.tsx`, `Replay.tsx`):**
+   - Updated `sampleTelemetryAtTime()` to return `x: null, y: null` when `X`/`Y` contains `null` or when `IsFullRace` playback time is outside that driver's `[Time[0], Time[last]]` window.
+   - Updated `TrackMap.tsx` to hide markers (`opacity: 0`) during both rAF playback and paused scrubbing when `x/y` is `null`, and break `buildTrailPath()` segments across `null` gaps.
+   - Added `In Garage (Not Started)` / `In Garage` / `Finished / Retired` status badges in `DriverHud.tsx` and surfaced partial missing-driver notices in `Replay.tsx`.
+
+### Verification
+- `node --test frontend/tests/replay.test.ts` — 5/5 passed (including `null` gap and out-of-window checks).
+- ESLint (`0` errors) and `npm.cmd --prefix frontend run build` (`tsc -b && vite build`) exited `0`.
+- Probed live `2026 Chinese GP Qualifying` (`12,77`, `77,14`, `77,16`, `12,16`) and `2026 Australian GP Race` (`16,63`): all valid `X`/`Y` bounding boxes match the circuit outline within ~20 cm (`(-6737..5457, -3638..7209)` vs. `(-6736..5458, -3639..7207)`), and off-track garage periods cleanly emit `null`.
+
