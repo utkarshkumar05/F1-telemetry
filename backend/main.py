@@ -15,8 +15,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Setup FastF1 Cache
-CACHE_DIR = os.path.join(os.getcwd(), "cache")
+# Setup FastF1 Cache in the repository root regardless of working directory
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE_DIR = os.path.join(REPO_ROOT, "cache")
 if not os.path.exists(CACHE_DIR):
     os.makedirs(CACHE_DIR)
 

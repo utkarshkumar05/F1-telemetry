@@ -1,0 +1,17 @@
+# FastF1 local disk cache (large binary/sqlite files; exceeds GitHub 100 MB limit)
+cache/
+backend/cache/
+
+# Python artifacts
+**/__pycache__/
+*.py[cod]
+*.sqlite
+*.ff1pkl
+
+# Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+
+# Environment files
+.env
+.env.*
